@@ -1,9 +1,12 @@
 package com.projectmanager.backend.exception;
 
-// Thrown when a logged-in user tries to do something their role doesn't allow
-// (e.g. a MEMBER trying to create a project). Results in a 403 response.
-public class UnauthorizedException extends RuntimeException {
+public class UnauthorizedException extends DomainAccessDeniedException {
+
     public UnauthorizedException(String message) {
-        super(message);
+        super(message, "ACCESS_DENIED");
+    }
+
+    public UnauthorizedException(String message, String errorCode) {
+        super(message, errorCode);
     }
 }

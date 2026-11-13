@@ -668,32 +668,16 @@ document.getElementById("commentInput");
 // Async function to prevent blocking the main UI thread during network requests.
 async function exportTasksCsv() {
     try {
-        const status = // Grab the DOM element to manipulate it directly
-document.getElementById("statusFilter").value;
-        const priority = // Grab the DOM element to manipulate it directly
-document.getElementById("priorityFilter").value;
-        let endpoint = `/tasks/project/${projectId}`;
-        const params = [];
-        if (status) params.push(`status=${status}`);
-        if (priority) params.push(`priority=${priority}`);
-        if (params.length > 0) endpoint += "?" + params.join("&");
+        const token = getToken();
+        const res = await fetch(`${API_BASE}/projects/${projectId}/export/csv`, {
+            headers: token ? { "Authorization": `Bearer ${token}` } : {}
+        });
 
-        const tasks = await apiRequest(endpoint);
-        if (tasks.length === 0) {
-            showToast("No tasks to export", "error");
-            return;
+        if (!res.ok) {
+            throw new Error(`Server export failed with HTTP ${res.status}`);
         }
 
-        const header = ["Title", "Description", "Priority", "Status", "Deadline", "Assigned To"];
-        const rows = tasks.map(t => [
-            t.title, t.description || "", t.priority, t.status,
-            t.deadline || "", t.assignedToName
-        ]);
-
-        const csvEscape = (val) => `"${String(val).replace(/"/g, '""')}"`;
-        const csv = [header, ...rows].map(row => row.map(csvEscape).join(",")).join("\n");
-
-        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const blob = await res.blob();
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
@@ -701,7 +685,7 @@ document.getElementById("priorityFilter").value;
         link.click();
         URL.revokeObjectURL(url);
 
-        showToast("Tasks exported");
+        showToast("Tasks exported successfully via stream");
     } catch (err) {
         showToast("Could not export tasks: " + err.message, "error");
     }

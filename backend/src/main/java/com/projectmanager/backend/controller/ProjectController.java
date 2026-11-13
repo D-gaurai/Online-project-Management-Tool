@@ -1,24 +1,34 @@
 package com.projectmanager.backend.controller;
 
-import com.projectmanager.backend.dto.*;
+import com.projectmanager.backend.dto.AddMemberRequest;
+import com.projectmanager.backend.dto.ProjectRequest;
+import com.projectmanager.backend.dto.ProjectResponse;
+import com.projectmanager.backend.dto.UserResponse;
+import com.projectmanager.backend.service.DataExportService;
 import com.projectmanager.backend.service.ProjectService;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
 import java.util.List;
 
-
-    // Controller to handle HTTP requests for this entity. Maps the endpoints to frontend calls.
-    @RestController
+/**
+ * Controller handling HTTP endpoints for Project operations.
+ * Injects Service Interfaces for true Interface-Based Abstraction.
+ */
+@RestController
 @RequestMapping("/api/projects")
 public class ProjectController {
 
     private final ProjectService projectService;
+    private final DataExportService dataExportService;
 
-    public ProjectController(ProjectService projectService) {
+    public ProjectController(ProjectService projectService, DataExportService dataExportService) {
         this.projectService = projectService;
+        this.dataExportService = dataExportService;
     }
 
     @PostMapping
@@ -47,7 +57,7 @@ public class ProjectController {
 
     @PutMapping("/{id}")
     public ResponseEntity<ProjectResponse> updateProject(@PathVariable Long id,
-                                                          @Valid @RequestBody ProjectRequest request) {
+                                                         @Valid @RequestBody ProjectRequest request) {
         return ResponseEntity.ok(projectService.updateProject(id, request));
     }
 
@@ -78,5 +88,24 @@ public class ProjectController {
     @GetMapping("/{id}/members")
     public ResponseEntity<List<UserResponse>> getMembers(@PathVariable Long id) {
         return ResponseEntity.ok(projectService.getProjectMembers(id));
+    }
+
+    /**
+     * Server-side streaming CSV export with try-with-resources.
+     * Prevents resource & connection leaks.
+     */
+    @GetMapping("/{id}/export/csv")
+    public void exportTasksCsv(@PathVariable Long id, HttpServletResponse response) throws IOException {
+        response.setContentType("text/csv; charset=UTF-8");
+        response.setHeader("Content-Disposition", "attachment; filename=\"project_" + id + "_tasks.csv\"");
+        dataExportService.exportProjectTasksToCsv(id, response.getOutputStream());
+    }
+
+    /**
+     * Safe JDBC stream query demonstrating zero-leak connection management.
+     */
+    @GetMapping("/{id}/stats/safe-count")
+    public ResponseEntity<Long> getSafeTaskCount(@PathVariable Long id) {
+        return ResponseEntity.ok(dataExportService.countTasksViaSafeJdbcStream(id));
     }
 }
