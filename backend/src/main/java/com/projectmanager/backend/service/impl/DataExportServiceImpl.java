@@ -28,17 +28,9 @@ import java.sql.SQLException;
 import java.util.stream.Stream;
 
 /**
- * [Student Academic Note - Resource Leak Prevention using Try-With-Resources]:
- * This class implements DataExportService to handle IO streams and database streaming.
- *
- * Why try-with-resources is critical here:
- * 1. Java streams (OutputStreamWriter, BufferedWriter, PrintWriter) wrap native OS file descriptors
- *    and network sockets. If not closed, they cause operating system resource leaks.
- * 2. Spring Data JPA `Stream<Task>` opens an active JDBC cursor connection. Unlike regular collections
- *    (like List), a Stream keeps the database connection open until closed. Wrapping it in
- *    try-with-resources ensures the connection is promptly returned to the HikariCP pool.
- * 3. In low-level JDBC queries, Connection, PreparedStatement, and ResultSet implement AutoCloseable.
- *    Using try-with-resources guarantees they are released even if an unhandled SQLException occurs.
+ * Service implementation for streaming data exports and JDBC operations.
+ * Uses try-with-resources to ensure database cursors and I/O streams
+ * are automatically closed, preventing memory and connection leaks.
  */
 @Service
 public class DataExportServiceImpl implements DataExportService {
@@ -50,7 +42,6 @@ public class DataExportServiceImpl implements DataExportService {
     private final CurrentUserProvider currentUserProvider;
     private final DataSource dataSource;
 
-    // Constructor-based Dependency Injection (best practice in Spring Boot)
     public DataExportServiceImpl(TaskRepository taskRepository,
                                  ProjectRepository projectRepository,
                                  CurrentUserProvider currentUserProvider,
@@ -62,34 +53,28 @@ public class DataExportServiceImpl implements DataExportService {
     }
 
     /**
-     * [Student Note]: Streams project tasks directly to CSV without loading everything into memory.
-     * We use try-with-resources to automatically close:
-     * - OutputStreamWriter (character encoding)
-     * - BufferedWriter (IO buffering for performance)
-     * - PrintWriter (formatted printing)
-     * - Stream<Task> (database cursor connection)
+     * Streams project tasks directly to CSV without buffering all rows in memory.
+     * try-with-resources guarantees closure of writers and database cursor stream.
      */
     @Override
     @Transactional(readOnly = true)
     public void exportProjectTasksToCsv(Long projectId, OutputStream outputStream) {
-        // Step 1: Validate entity existence using domain-specific exception
         if (!projectRepository.existsById(projectId)) {
             throw new ProjectNotFoundException(projectId);
         }
 
         log.info("Starting safe CSV stream export for project ID: {}", projectId);
 
-        // [Try-With-Resources Block]: All 4 resources in parenthesis implement AutoCloseable
-        // and are automatically closed in reverse order when the block exits.
+        // try-with-resources automatically closes writers and active DB cursor stream
         try (OutputStreamWriter osw = new OutputStreamWriter(outputStream, StandardCharsets.UTF_8);
              BufferedWriter bw = new BufferedWriter(osw);
              PrintWriter writer = new PrintWriter(bw);
              Stream<Task> taskStream = taskRepository.streamAllByProjectId(projectId)) {
 
-            // Step 2: Write standard CSV header
+            // CSV Header
             writer.println("Task ID,Title,Description,Status,Priority,Deadline,Assigned To,Created At");
 
-            // Step 3: Stream each task record directly to the client
+            // Stream rows directly from database cursor
             taskStream.forEach(task -> {
                 String assignedTo = task.getAssignedTo() != null ? task.getAssignedTo().getName() : "Unassigned";
                 String deadline = task.getDeadline() != null ? task.getDeadline().toString() : "";
@@ -107,21 +92,17 @@ public class DataExportServiceImpl implements DataExportService {
                 );
             });
 
-            // Step 4: Flush buffered bytes to the client
             writer.flush();
             log.info("CSV stream export finished successfully for project ID: {}", projectId);
 
         } catch (IOException e) {
-            // [Student Note]: Wrap checked IOException in domain-specific DataExportException
-            // so GlobalExceptionHandler returns clean HTTP 500 response.
             log.error("IO stream error during project CSV export: {}", e.getMessage(), e);
             throw new DataExportException("Failed to stream project tasks to CSV: " + e.getMessage(), e);
         }
     }
 
     /**
-     * [Student Note]: Streams tasks assigned to the current user as CSV.
-     * Demonstrates try-with-resources for user-scoped database stream.
+     * Streams tasks assigned to the current user as CSV using try-with-resources.
      */
     @Override
     @Transactional(readOnly = true)
@@ -129,7 +110,6 @@ public class DataExportServiceImpl implements DataExportService {
         User currentUser = currentUserProvider.getCurrentUser();
         log.info("Starting safe user CSV stream export for user ID: {}", currentUser.getId());
 
-        // Try-with-resources guarantees no hanging cursors or socket leaks
         try (OutputStreamWriter osw = new OutputStreamWriter(outputStream, StandardCharsets.UTF_8);
              BufferedWriter bw = new BufferedWriter(osw);
              PrintWriter writer = new PrintWriter(bw);
@@ -164,16 +144,13 @@ public class DataExportServiceImpl implements DataExportService {
     }
 
     /**
-     * [Student Note - Low-Level JDBC Try-With-Resources]:
-     * Demonstrates native JDBC streaming with automatic resource management.
-     * Prevents HikariCP connection pool exhaustion by guaranteeing connection closure.
+     * Executes safe JDBC count query using try-with-resources to release
+     * Connection, PreparedStatement, and ResultSet back to the connection pool.
      */
     @Override
     public long countTasksViaSafeJdbcStream(Long projectId) {
         String sql = "SELECT COUNT(*) AS total_count FROM tasks WHERE project_id = ?";
 
-        // Try-with-resources ensures Connection, PreparedStatement, and ResultSet
-        // are closed even if an exception is thrown inside the try block.
         try (Connection connection = dataSource.getConnection();
              PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
 
@@ -187,7 +164,6 @@ public class DataExportServiceImpl implements DataExportService {
             }
 
         } catch (SQLException e) {
-            // [Student Note]: Translate low-level checked SQLException to domain-specific DatabaseStreamException
             log.error("Database streaming error during safe JDBC count: {}", e.getMessage(), e);
             throw new DatabaseStreamException("Safe database stream query failed: " + e.getMessage(), e);
         }

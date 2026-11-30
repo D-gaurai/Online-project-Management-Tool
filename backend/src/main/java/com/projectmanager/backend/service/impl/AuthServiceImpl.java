@@ -18,19 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * [Student Academic Note - Concrete Authentication Implementation]:
- * Implements the `AuthService` interface contract.
- *
- * Concepts Demonstrated for Project Evaluation:
- * 1. Interface Implementation: Provides the concrete business implementation of the `AuthService` abstraction.
- * 2. Domain-Driven Exception Handling:
- *    - Throws `UserAlreadyExistsException` (HTTP 409 Conflict) if the email is registered.
- *    - Throws `InvalidRoleException` (HTTP 400 Bad Request) if the role string cannot be parsed into the Role enum.
- *    - Throws `InvalidCredentialsException` (HTTP 401 Unauthorized) when login fails.
- *    This avoids generic 500 internal server errors or swallowing exceptions into vague messages.
- * 3. Security Best Practices:
- *    - Passwords are never stored in plain text; BCrypt applies an adaptive work factor and per-user salt.
- *    - Stateless authentication using JSON Web Tokens (JWT) containing subject email and HMAC SHA-256 signature.
+ * Concrete implementation of AuthService interface.
+ * Handles user registration with BCrypt hashing and JWT login authentication.
  */
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -40,7 +29,6 @@ public class AuthServiceImpl implements AuthService {
     private final JwtUtil jwtUtil;
     private final AuthenticationManager authenticationManager;
 
-    // [Student Note]: Constructor injection ensures all security and repository dependencies are provided
     public AuthServiceImpl(UserRepository userRepository,
                            PasswordEncoder passwordEncoder,
                            JwtUtil jwtUtil,
@@ -54,12 +42,12 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        // [Student Note - Domain Exception]: Check email uniqueness before attempting persistence
+        // Check if email already registered
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new UserAlreadyExistsException(request.getEmail());
         }
 
-        // [Student Note - Domain Exception]: Validate role string against allowed enum constants
+        // Validate role string against allowed enum constants
         Role role;
         try {
             role = Role.valueOf(request.getRole().toUpperCase());
@@ -67,7 +55,7 @@ public class AuthServiceImpl implements AuthService {
             throw new InvalidRoleException(request.getRole());
         }
 
-        // [Student Note]: Builder pattern creates immutable domain entity cleanly
+        // Hash password before saving user
         User user = User.builder()
                 .name(request.getName().trim())
                 .email(request.getEmail().trim().toLowerCase())
@@ -78,7 +66,7 @@ public class AuthServiceImpl implements AuthService {
 
         userRepository.save(user);
 
-        // [Student Note]: Mint stateless JWT for immediate authenticated session
+        // Generate JWT token for immediate authenticated session
         String token = jwtUtil.generateToken(user.getEmail());
 
         return AuthResponse.builder()
@@ -92,12 +80,11 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public AuthResponse login(LoginRequest request) {
-        // [Student Note]: Delegate credential verification to Spring Security's AuthenticationManager
+        // Authenticate credentials via Spring Security
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
         );
 
-        // [Student Note - Domain Exception]: Throws specific 401 Unauthorized domain exception if user is missing
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
 

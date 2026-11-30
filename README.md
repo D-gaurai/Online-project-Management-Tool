@@ -154,14 +154,11 @@ Pending optional phase: Email notifications using Spring Boot Mail.
 
 ---
 
-## 12. 🎓 Academic Architecture & Viva Guide (Addressing Faculty Review Feedback)
+## 12. Architecture & Design Patterns
 
-### Faculty Review Feedback:
-> *"The project fails to use advanced object-oriented features like interface-based abstraction. The exception handling is too generic, capturing the broad Exception type rather than using specific, domain-related errors. Furthermore, the absence of try-with-resources for database or stream operations creates a major risk of resource and memory leaks."*
+The backend follows production-grade object-oriented design and Spring Boot architecture patterns:
 
-To comprehensively address this evaluation, the backend was refactored across three architectural pillars:
-
-### Pillar 1: Interface-Based Abstraction & SOLID Principles
+### 1. Interface-Based Abstraction & SOLID Principles
 1. **Generic Service Contracts (`service/base/`):**
    - `ReadOnlyService<T, ID>`: Defines standard immutable read operations (`getById`, `getAll`).
    - `EntityService<RES, REQ, ID>`: Extends `ReadOnlyService` and defines full CRUD contracts (`create`, `update`, `delete`).
@@ -169,9 +166,9 @@ To comprehensively address this evaluation, the backend was refactored across th
    - `ProjectService`, `TaskService`, `UserService`, `AuthService`, `CommentService`, `DashboardService`, `NotificationService`, `DataExportService`, `DeadlineReminderService`.
 3. **Concrete Implementations (`service/impl/`):**
    - All concrete classes (`ProjectServiceImpl`, `TaskServiceImpl`, etc.) are decoupled from controllers. Controllers depend strictly on interfaces via constructor injection (`Dependency Inversion Principle`).
-   - Facilitates clean unit testing with Mockito without requiring database or Spring context initialization.
+   - Enables clean unit testing with Mockito without requiring database or Spring context initialization.
 
-### Pillar 2: Domain-Specific Exception Hierarchy & Global Advice
+### 2. Domain-Specific Exception Hierarchy & Global Advice
 1. **Strongly Typed Base Domain Exception (`exception/DomainException.java`):**
    - Extends `RuntimeException` and encapsulates `HttpStatus` and specific machine-readable error codes.
 2. **Granular Business Exceptions:**
@@ -182,7 +179,7 @@ To comprehensively address this evaluation, the backend was refactored across th
    - Uses Spring's `@RestControllerAdvice` and typed `@ExceptionHandler` methods.
    - Eliminates generic `catch (Exception e)` blocks across business layers, delivering structured `ErrorResponse` JSON with timestamps, status codes, and user-friendly diagnostics.
 
-### Pillar 3: Resource Safety & Stream/Database Operations (`try-with-resources`)
+### 3. Resource Safety & Stream/Database Operations (`try-with-resources`)
 1. **Memory & Connection Leak Prevention (`DataExportService` & `DataExportServiceImpl`):**
    - Uses Java 7+ `try-with-resources` (`AutoCloseable`) on all database cursors, character streams, and writer buffers.
    - Example from `DataExportServiceImpl`:

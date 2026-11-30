@@ -19,14 +19,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * [Student Academic Note - Concrete Dashboard Service Implementation]:
- * This class implements `DashboardService` to aggregate analytics across multiple entities.
- *
- * OOP & Performance Considerations:
- * 1. Interface Implementation: Provides the concrete aggregation logic for the `DashboardService` abstraction.
- * 2. Read-Only Transaction Scope: `@Transactional(readOnly = true)` signals to the persistence provider
- *    that no entity modifications will occur, allowing JDBC driver and Hibernate optimizations.
- * 3. Functional Streams: Leverages Java Streams for filtering, mapping, and sorting upcoming deadlines and activities.
+ * Concrete implementation of DashboardService.
+ * Aggregates statistics, task counts, upcoming deadlines, and recent activities.
  */
 @Service
 public class DashboardServiceImpl implements DashboardService {
@@ -53,19 +47,19 @@ public class DashboardServiceImpl implements DashboardService {
     public DashboardResponse getDashboard() {
         User currentUser = currentUserProvider.getCurrentUser();
 
-        // [Student Note - Aggregations]: Calculate active vs completed projects
+        // Count active and completed projects
         List<Project> allProjects = projectRepository.findAll();
         long activeProjects = allProjects.stream().filter(p -> p.getStatus() == ProjectStatus.ACTIVE).count();
         long completedProjects = allProjects.stream().filter(p -> p.getStatus() == ProjectStatus.COMPLETED).count();
 
-        // [Student Note]: Compute personal task distribution for the logged-in user
+        // Tasks assigned to logged in user
         List<Task> myTasks = taskRepository.findByAssignedToId(currentUser.getId());
         long pendingTasks = myTasks.stream().filter(t -> t.getStatus() != TaskStatus.COMPLETED).count();
         long completedTasks = myTasks.stream().filter(t -> t.getStatus() == TaskStatus.COMPLETED).count();
         long todoTasks = myTasks.stream().filter(t -> t.getStatus() == TaskStatus.TODO).count();
         long inProgressTasks = myTasks.stream().filter(t -> t.getStatus() == TaskStatus.IN_PROGRESS).count();
 
-        // [Student Note]: Calculate upcoming 7-day deadlines using Java Time API
+        // Upcoming 7-day deadlines
         LocalDate today = LocalDate.now();
         LocalDate nextWeek = today.plusDays(7);
 
@@ -98,8 +92,7 @@ public class DashboardServiceImpl implements DashboardService {
                 .build();
     }
 
-    // [Student Note - Stream Aggregation & Sorting]: Merges recent project creations, task creations/completions,
-    // and comments, sorting them in descending chronological order up to MAX_ACTIVITY_ITEMS.
+    // Merge recent project, task, and comment events into a unified activity feed
     private List<ActivityResponse> buildRecentActivity(List<Project> allProjects) {
         List<ActivityResponse> activity = new ArrayList<>();
 

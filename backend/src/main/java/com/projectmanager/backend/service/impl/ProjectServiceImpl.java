@@ -18,15 +18,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * [Student Academic Note - Service Implementation & Domain Logic]:
  * Concrete implementation of ProjectService interface.
- *
- * Key Design Highlights:
- * 1. Interface-Based Abstraction: Implements ProjectService so callers depend strictly on the abstraction.
- * 2. Domain-Specific Exceptions: Throws ProjectNotFoundException, ProjectAccessDeniedException,
- *    and DuplicateProjectMemberException instead of generic Exception or generic BadRequest.
- * 3. Spring Transaction Management: Uses @Transactional to ensure atomic database changes
- *    (e.g., project deletion cleans up comments, tasks, and memberships together).
+ * Handles project lifecycle, membership associations, and cascading deletions.
  */
 @Service
 public class ProjectServiceImpl implements ProjectService {
@@ -61,7 +54,7 @@ public class ProjectServiceImpl implements ProjectService {
     public ProjectResponse createProject(ProjectRequest request) {
         User currentUser = currentUserProvider.getCurrentUser();
 
-        // [Student Note]: Role-based check - Members cannot create projects
+        // Role check: Only managers and admins can create projects
         if (currentUser.getRole() == Role.MEMBER) {
             throw new ProjectAccessDeniedException("Members are not allowed to create projects");
         }
@@ -161,7 +154,7 @@ public class ProjectServiceImpl implements ProjectService {
         try {
             project.setStatus(ProjectStatus.valueOf(status.toUpperCase()));
         } catch (IllegalArgumentException | NullPointerException e) {
-            // [Student Note]: Use domain-specific validation exception instead of generic error
+            // Validate against allowed ProjectStatus enum values
             throw new InvalidProjectStatusException(status);
         }
         projectRepository.save(project);
@@ -197,7 +190,7 @@ public class ProjectServiceImpl implements ProjectService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException(userId));
 
-        // [Student Note]: Prevent duplicate membership with custom domain exception
+        // Prevent duplicate membership with domain exception
         if (projectMemberRepository.existsByProjectIdAndUserId(projectId, userId)) {
             throw new DuplicateProjectMemberException("User '" + user.getName() + "' is already a member of this project");
         }

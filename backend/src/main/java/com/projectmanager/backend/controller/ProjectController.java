@@ -16,16 +16,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * [Student Academic Note - Controller & Interface-Based Abstraction]:
- * REST Controller exposing Project APIs.
- *
- * Why this adheres to OOP and Spring best practices:
- * 1. Interface-based abstraction: Notice that this controller injects `ProjectService` and
- *    `DataExportService` (the interfaces), NOT the concrete `ProjectServiceImpl`. This follows
- *    the Dependency Inversion Principle (DIP).
- * 2. Clean separation: The controller only handles HTTP concerns (status codes, JSON parsing,
- *    validation), delegating all actual business logic to the service layer.
- * 3. Validation: Uses @Valid to ensure client input meets constraints before touching the service.
+ * REST Controller exposing Project endpoints.
+ * Injects ProjectService and DataExportService interfaces to decouple HTTP handling from business logic.
  */
 @RestController
 @RequestMapping("/api/projects")
@@ -111,10 +103,8 @@ public class ProjectController {
     }
 
     /**
-     * [Student Note - Safe Streaming CSV Export]:
-     * GET /api/projects/{id}/export/csv
-     * Streams CSV data directly to the client response stream.
-     * Delegates to DataExportService which uses try-with-resources to prevent memory & connection leaks.
+     * Streams project tasks directly as CSV attachment.
+     * Delegates to DataExportService which uses try-with-resources to prevent memory leaks.
      */
     @GetMapping("/{id}/export/csv")
     public void exportTasksCsv(@PathVariable Long id, HttpServletResponse response) throws IOException {
@@ -124,9 +114,7 @@ public class ProjectController {
     }
 
     /**
-     * [Student Note - Safe JDBC Stream Diagnostics]:
-     * GET /api/projects/{id}/stats/safe-count
-     * Demonstrates low-level JDBC query execution safely managed with try-with-resources.
+     * Diagnostic endpoint demonstrating safe JDBC query execution.
      */
     @GetMapping("/{id}/stats/safe-count")
     public ResponseEntity<Long> getSafeTaskCount(@PathVariable Long id) {

@@ -22,18 +22,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.List;
 
 /**
- * [Student Academic Note - Central Spring Security Architecture]:
- * This configuration class defines application-level security policies, authentication mechanisms,
- * and authorization filters.
- *
- * Core Engineering Concepts for Viva:
- * 1. Stateless Session Architecture: `SessionCreationPolicy.STATELESS` ensures the server creates no HTTP sessions.
- *    Each request must carry a valid Bearer JWT in the `Authorization` header, enabling horizontal scalability.
- * 2. CSRF (Cross-Site Request Forgery) Disabling: CSRF attacks rely on browsers automatically attaching session cookies.
- *    Because our REST API is stateless and uses custom `Authorization: Bearer <token>` headers, CSRF protection is unnecessary.
- * 3. Filter Chain Ordering: `JwtAuthFilter` executes BEFORE `UsernamePasswordAuthenticationFilter` to validate tokens
- *    and populate Spring's `SecurityContextHolder` before request dispatching.
- * 4. Password Security: BCryptPasswordEncoder incorporates salt hashing with computational cost factor against brute force.
+ * Spring Security configuration.
+ * Configures stateless JWT authentication, password hashing, and endpoint authorization rules.
  */
 @Configuration
 @EnableWebSecurity
@@ -47,13 +37,13 @@ public class SecurityConfig {
         this.jwtAuthFilter = jwtAuthFilter;
     }
 
-    // [Student Note]: BCrypt hash algorithm with automatic random salt generation per password
+    // BCrypt password encoder with automated per-user salting
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
-    // [Student Note]: DaoAuthenticationProvider bridges Spring Security with our UserDetailsService and PasswordEncoder
+    // Authentication provider connecting UserDetailsService with PasswordEncoder
     @Bean
     public DaoAuthenticationProvider authenticationProvider() {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
@@ -62,40 +52,40 @@ public class SecurityConfig {
         return provider;
     }
 
-    // [Student Note]: Exposes the AuthenticationManager bean for AuthServiceImpl to verify user credentials
+    // Expose AuthenticationManager bean for AuthServiceImpl
     @Bean
     public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
         return config.getAuthenticationManager();
     }
 
-    // [Student Note]: Security filter chain defining URL-level access control rules
+    // Configure HTTP security filter chain
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 // Disable CSRF for stateless REST APIs using Bearer tokens
                 .csrf(csrf -> csrf.disable())
-                // Apply global Cross-Origin Resource Sharing (CORS) rules
+                // Apply global CORS configuration
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                // Enforce stateless session policy (no JSESSIONID)
+                // Stateless session management (no session cookies)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Route authorization rules
                 .authorizeHttpRequests(auth -> auth
-                        // Public endpoints: auth endpoints and static web assets
+                        // Public routes: auth endpoints and static resources
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/", "/*.html", "/*.json", "/*.png", "/*.ico", "/css/**", "/js/**").permitAll()
-                        // Allow CORS preflight OPTIONS requests without authentication
+                        // Allow CORS preflight requests
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // All other API endpoints require authenticated JWT
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())
-                // Insert JWT filter before standard username/password filter
+                // Register JWT filter before standard username/password filter
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
 
-    // [Student Note - CORS Configuration]: Permits cross-origin requests from frontends running on different ports
+    // CORS configuration for local development and frontend origins
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();

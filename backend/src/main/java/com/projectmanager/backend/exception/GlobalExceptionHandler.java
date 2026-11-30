@@ -21,16 +21,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * [Student Academic Note - Centralized Exception Handling]:
- * Uses Spring's @RestControllerAdvice to intercept all exceptions thrown by any Controller.
- *
- * Why this is implemented:
- * 1. Separation of Concerns: Controllers and Services don't need ugly try-catch blocks to return
- *    error responses. They simply throw domain exceptions, and this advice catches them.
- * 2. Specific Domain Handling: Each custom domain exception (NotFound, AccessDenied, Duplicate, Validation)
- *    is handled specifically with its appropriate HTTP code (404, 403, 409, 400).
- * 3. Consistent Error Structure: Converts all errors into our standard ApiError DTO with
- *    status, errorCode, message, timestamp, and details list.
+ * Centralized REST exception handler using Spring's @RestControllerAdvice.
+ * Intercepts domain and validation exceptions to return standardized ApiError responses.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {

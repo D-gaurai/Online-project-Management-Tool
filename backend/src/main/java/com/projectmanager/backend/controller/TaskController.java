@@ -15,15 +15,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * [Student Academic Note - Task Controller & Interface Injection]:
  * REST Controller providing HTTP endpoints for Task management.
- *
- * Design features:
- * 1. Interface-based abstraction: Injects `TaskService` and `DataExportService` interfaces.
- * 2. Clean REST mapping: Uses POST for creation, GET for reading, PUT for full updates,
- *    PATCH for partial status/priority updates, and DELETE for removals.
- * 3. Validation: @Valid triggers Bean Validation on DTOs, throwing MethodArgumentNotValidException
- *    if fields violate constraints (@NotBlank, @NotNull, etc.).
+ * Injects TaskService and DataExportService interfaces.
  */
 @RestController
 @RequestMapping("/api/tasks")
@@ -104,9 +97,7 @@ public class TaskController {
     }
 
     /**
-     * [Student Note - Safe Streaming CSV Export for User Tasks]:
-     * GET /api/tasks/my-tasks/export/csv
-     * Streams all assigned tasks directly to browser download using try-with-resources.
+     * Streams all tasks assigned to the authenticated user as a downloadable CSV.
      */
     @GetMapping("/my-tasks/export/csv")
     public void exportMyTasksCsv(HttpServletResponse response) throws IOException {

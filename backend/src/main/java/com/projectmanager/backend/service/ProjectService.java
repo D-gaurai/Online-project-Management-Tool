@@ -7,15 +7,8 @@ import com.projectmanager.backend.dto.UserResponse;
 import java.util.List;
 
 /**
- * [Student Academic Note - Interface-Based Abstraction]:
- * This interface defines the contract for project lifecycle management.
- *
- * Why an Interface is used here instead of a concrete class directly:
- * 1. Abstraction & Loose Coupling: Controllers depend on this interface, not the implementation
- *    (Dependency Inversion Principle - DIP).
- * 2. Maintainability & Testing: Allows easy swapping with mock implementations during unit testing.
- * 3. Clean Separation of Concerns: The interface exposes WHAT operations exist, while
- *    ProjectServiceImpl implements HOW they work.
+ * Service interface for project lifecycle management.
+ * Decouples controllers from concrete database and business operations.
  */
 public interface ProjectService {
 
@@ -49,6 +42,6 @@ public interface ProjectService {
     // Removes a user from a project
     void removeMember(Long projectId, Long userId);
 
-    // Lists all members participating in a project
+    // Lists all active members assigned to this project
     List<UserResponse> getProjectMembers(Long projectId);
 }

@@ -17,14 +17,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * [Student Academic Note - Task Service Implementation]:
- * Implements the TaskService interface with business rules and domain validations.
- *
- * Why this design satisfies academic criteria:
- * 1. Interface-based abstraction: Implements TaskService contract cleanly.
- * 2. Domain-specific exceptions: Throws TaskNotFoundException, TaskAccessDeniedException,
- *    InvalidTaskStatusException, and InvalidTaskPriorityException instead of generic exceptions.
- * 3. Encapsulation: Permission checks and mapping to response DTOs are kept private to this class.
+ * Concrete implementation of TaskService interface.
+ * Handles task CRUD operations, assignment, status transitions, and domain validations.
  */
 @Service
 public class TaskServiceImpl implements TaskService {
@@ -53,7 +47,7 @@ public class TaskServiceImpl implements TaskService {
     public TaskResponse createTask(TaskRequest request) {
         User currentUser = currentUserProvider.getCurrentUser();
 
-        // [Student Note]: Permission check - Regular members cannot create tasks
+        // Only managers and admins can create tasks
         if (currentUser.getRole() == Role.MEMBER) {
             throw new TaskAccessDeniedException("Members are not allowed to create tasks");
         }
@@ -193,7 +187,7 @@ public class TaskServiceImpl implements TaskService {
         Task task = findTaskOrThrow(id);
         User currentUser = currentUserProvider.getCurrentUser();
 
-        // [Student Note]: Business logic - Assignee can change status, or Managers/Admins can
+        // Assignee can update status, or manager/admin can update any task
         boolean isAssignee = task.getAssignedTo() != null
                 && task.getAssignedTo().getId().equals(currentUser.getId());
         boolean isManagerOrAdmin = currentUser.getRole() != Role.MEMBER;

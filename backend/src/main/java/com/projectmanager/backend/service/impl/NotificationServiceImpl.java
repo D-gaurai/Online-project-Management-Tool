@@ -14,13 +14,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * [Student Academic Note - Concrete Notification Service]:
- * Concrete implementation of the `NotificationService` interface.
- *
- * Concepts Demonstrated for Viva:
- * 1. Interface-based abstraction: Implements `NotificationService` contract.
- * 2. Domain-Specific Exception: Throws `NotificationNotFoundException` (404) when an invalid notification ID is requested.
- * 3. Batch Persistence: Uses `saveAll` for bulk state updates rather than individual queries.
+ * Concrete implementation of NotificationService.
+ * Handles in-app notifications and read status tracking.
  */
 @Service
 public class NotificationServiceImpl implements NotificationService {
@@ -37,7 +32,6 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional
     public void notifyUser(User user, String message) {
-        // [Student Note]: Encapsulates notification creation and persistence
         Notification notification = Notification.builder()
                 .user(user)
                 .message(message)
@@ -66,7 +60,6 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional
     public void markAsRead(Long id) {
-        // [Student Note - Domain Exception]: Throws 404 domain exception if notification does not exist
         Notification notification = notificationRepository.findById(id)
                 .orElseThrow(() -> new NotificationNotFoundException(id));
         notification.setRead(true);
@@ -81,7 +74,6 @@ public class NotificationServiceImpl implements NotificationService {
         for (Notification n : unread) {
             n.setRead(true);
         }
-        // [Student Note - Performance]: Batch update reduces database round-trips
         notificationRepository.saveAll(unread);
     }
 

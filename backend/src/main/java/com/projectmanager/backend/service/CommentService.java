@@ -6,13 +6,7 @@ import com.projectmanager.backend.dto.CommentResponse;
 import java.util.List;
 
 /**
- * [Student Academic Note - Interface-Based Abstraction for Task Comments]:
- * This interface defines the contract for task discussions and commentary.
- *
- * Why an Interface is used:
- * 1. Interface Segregation Principle (ISP): Keeps comment operations isolated from Task lifecycle operations.
- * 2. Polymorphic Architecture: Can be implemented via JPA persistence, caching solutions (Redis),
- *    or event-driven websockets without changing the calling controllers.
+ * Service interface for task comments and discussion threads.
  */
 public interface CommentService {
 

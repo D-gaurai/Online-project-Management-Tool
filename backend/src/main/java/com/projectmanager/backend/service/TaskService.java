@@ -6,13 +6,8 @@ import com.projectmanager.backend.dto.TaskResponse;
 import java.util.List;
 
 /**
- * [Student Academic Note - Interface-Based Abstraction]:
- * Interface defining all task operations.
- *
- * Why an Interface is used:
- * 1. Dependency Inversion: Controllers depend on this TaskService interface rather than TaskServiceImpl.
- * 2. Polymorphic Extension: Supports different implementation strategies (e.g. standard vs cached).
- * 3. Contract Enforcement: Declares the inputs and return DTOs clearly without cluttering with DB logic.
+ * Service interface for task management operations.
+ * Decouples controllers from task persistence and notification logic.
  */
 public interface TaskService {
 

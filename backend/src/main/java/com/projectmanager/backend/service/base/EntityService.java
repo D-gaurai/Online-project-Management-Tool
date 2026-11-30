@@ -1,12 +1,9 @@
 package com.projectmanager.backend.service.base;
 
 /**
- * [Student Academic Note - Generic CRUD Contract]:
- * Extends ReadOnlyService to add write capabilities (Create, Update, Delete).
- * Why I separated this from ReadOnlyService:
- * - Interface Segregation Principle (ISP): Clients that only need read access are not
- *   forced to depend on write or delete methods they never use.
- * - Promotes polymorphic code reuse across all main entities (Projects, Tasks, Users).
+ * Generic contract for full CRUD operations, extending ReadOnlyService.
+ * Follows the Interface Segregation Principle (ISP) so read-only clients
+ * are not forced to depend on mutator methods.
  *
  * @param <RES> The Response DTO type
  * @param <REQ> The Request DTO type

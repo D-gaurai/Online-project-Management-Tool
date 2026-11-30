@@ -6,13 +6,8 @@ import com.projectmanager.backend.entity.User;
 import java.util.List;
 
 /**
- * [Student Academic Note - Interface-Based Abstraction for In-App Notifications]:
- * This interface defines the contract for real-time notification dispatch and user inbox management.
- *
- * Why an Interface is used:
- * 1. Open/Closed Principle: Can support multiple notification sinks (WebSocket STOMP, email dispatchers,
- *    mobile push) under the same contract without disturbing business callers.
- * 2. Testability: In-memory notification service can be substituted in tests without database writes.
+ * Service interface for user notifications.
+ * Manages notification dispatch, inbox retrieval, and read status updates.
  */
 public interface NotificationService {
 

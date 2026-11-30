@@ -17,13 +17,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * [Student Academic Note - Concrete Comment Service]:
- * Concrete implementation of `CommentService`.
- *
- * OOP and Architecture Concepts:
- * 1. Interface-based abstraction: Injected into controllers as `CommentService`.
- * 2. Domain-specific exception: Throws `TaskNotFoundException` when attempting to comment on a non-existent task.
- * 3. Read/Write Transaction Management: Read-only queries use `@Transactional(readOnly = true)` to avoid unnecessary dirty checks.
+ * Concrete implementation of the CommentService interface.
+ * Handles comment creation and retrieval for project tasks.
  */
 @Service
 public class CommentServiceImpl implements CommentService {
@@ -43,7 +38,6 @@ public class CommentServiceImpl implements CommentService {
     @Override
     @Transactional
     public CommentResponse addComment(Long taskId, CommentRequest request) {
-        // [Student Note - Domain Exception]: Throws 404 domain exception if task does not exist
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new TaskNotFoundException(taskId));
 
@@ -62,13 +56,11 @@ public class CommentServiceImpl implements CommentService {
     @Override
     @Transactional(readOnly = true)
     public List<CommentResponse> getCommentsByTask(Long taskId) {
-        // [Student Note - Performance]: Read-only query retrieves comments ordered chronologically
         return commentRepository.findByTaskIdOrderByCreatedAtAsc(taskId).stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }
 
-    // [Student Note - DTO Transformation]: Maps Comment entity to CommentResponse DTO
     private CommentResponse toResponse(Comment comment) {
         return CommentResponse.builder()
                 .id(comment.getId())
