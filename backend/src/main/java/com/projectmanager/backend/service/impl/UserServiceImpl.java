@@ -19,6 +19,19 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * [Student Academic Note - Concrete Service Implementation]:
+ * This class implements the `UserService` interface contract.
+ *
+ * Key Architectural & OOP Concepts Demonstrated:
+ * 1. Dependency Inversion: Spring injects dependencies via constructor injection,
+ *    fostering loose coupling and immutability (all fields marked final).
+ * 2. Domain-Specific Exception Signaling: Rather than throwing generic RuntimeException
+ *    or raw HTTP status codes, we throw strongly-typed exceptions (`InsufficientRoleException`,
+ *    `SelfDeactivationException`, `UserNotFoundException`, `InvalidCredentialsException`).
+ * 3. Database Resource Optimization: Read-only queries use `@Transactional(readOnly = true)`
+ *    to help Hibernate skip dirty checking and optimize JDBC connection allocation.
+ */
 @Service
 public class UserServiceImpl implements UserService {
 
@@ -26,6 +39,8 @@ public class UserServiceImpl implements UserService {
     private final PasswordEncoder passwordEncoder;
     private final CurrentUserProvider currentUserProvider;
 
+    // [Student Note]: Constructor-based dependency injection is preferred over field injection (@Autowired)
+    // because it ensures components cannot be instantiated without required collaborators, making testing easier.
     public UserServiceImpl(UserRepository userRepository,
                            PasswordEncoder passwordEncoder,
                            CurrentUserProvider currentUserProvider) {
@@ -37,6 +52,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(readOnly = true)
     public UserResponse getMyProfile() {
+        // [Student Note]: Fetches the authenticated user from the SecurityContext
         return toResponse(currentUserProvider.getCurrentUser());
     }
 
@@ -44,6 +60,7 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public List<UserResponse> getAllUsers() {
         User currentUser = currentUserProvider.getCurrentUser();
+        // [Student Note - Domain Exception]: Enforcing role authorization before running database queries
         if (currentUser.getRole() == Role.MEMBER) {
             throw new InsufficientRoleException("Only managers and admins can view the user list");
         }
@@ -66,6 +83,7 @@ public class UserServiceImpl implements UserService {
     public void changeMyPassword(ChangePasswordRequest request) {
         User currentUser = currentUserProvider.getCurrentUser();
 
+        // [Student Note - Security & Specific Exception]: Verifying password hash using BCrypt
         if (!passwordEncoder.matches(request.getCurrentPassword(), currentUser.getPassword())) {
             throw new InvalidCredentialsException("Current password is incorrect");
         }
@@ -78,13 +96,16 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public UserResponse setUserActive(Long userId, boolean active) {
         User currentUser = currentUserProvider.getCurrentUser();
+        // [Student Note]: Only system administrators can toggle user active state
         if (currentUser.getRole() != Role.ADMIN) {
             throw new InsufficientRoleException("Only admins can activate or deactivate accounts");
         }
+        // [Student Note - Business Domain Rule]: Prevent an admin from deactivating their own account (self-lockout)
         if (currentUser.getId().equals(userId)) {
             throw new SelfDeactivationException();
         }
 
+        // [Student Note - Domain-Specific Exception]: Throws 404 UserNotFoundException if ID does not exist
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException(userId));
         user.setActive(active);
@@ -92,6 +113,8 @@ public class UserServiceImpl implements UserService {
         return toResponse(user);
     }
 
+    // [Student Note - Information Hiding / DTO Pattern]: Convert internal User JPA entity to UserResponse DTO
+    // to prevent exposing sensitive fields like password hashes to clients.
     private UserResponse toResponse(User user) {
         return UserResponse.builder()
                 .id(user.getId())

@@ -145,7 +145,54 @@ This project is configured as a Progressive Web App (PWA). You can install it di
 2. Look for the 'Install' icon in the address bar (Chrome/Edge).
 3. Click it to install the app locally.
 
-11. Final Status
+---
+
+## 11. Final Status
 This covers a fully working core application (auth, projects, tasks, comments, notifications, dashboard with calendar, drill-down filtering).
 Completed features include UI polish, PWA integration, and comprehensive viva documentation.
 Pending optional phase: Email notifications using Spring Boot Mail.
+
+---
+
+## 12. 🎓 Academic Architecture & Viva Guide (Addressing Faculty Review Feedback)
+
+### Faculty Review Feedback:
+> *"The project fails to use advanced object-oriented features like interface-based abstraction. The exception handling is too generic, capturing the broad Exception type rather than using specific, domain-related errors. Furthermore, the absence of try-with-resources for database or stream operations creates a major risk of resource and memory leaks."*
+
+To comprehensively address this evaluation, the backend was refactored across three architectural pillars:
+
+### Pillar 1: Interface-Based Abstraction & SOLID Principles
+1. **Generic Service Contracts (`service/base/`):**
+   - `ReadOnlyService<T, ID>`: Defines standard immutable read operations (`getById`, `getAll`).
+   - `EntityService<RES, REQ, ID>`: Extends `ReadOnlyService` and defines full CRUD contracts (`create`, `update`, `delete`).
+2. **Domain Service Contracts (`service/`):**
+   - `ProjectService`, `TaskService`, `UserService`, `AuthService`, `CommentService`, `DashboardService`, `NotificationService`, `DataExportService`, `DeadlineReminderService`.
+3. **Concrete Implementations (`service/impl/`):**
+   - All concrete classes (`ProjectServiceImpl`, `TaskServiceImpl`, etc.) are decoupled from controllers. Controllers depend strictly on interfaces via constructor injection (`Dependency Inversion Principle`).
+   - Facilitates clean unit testing with Mockito without requiring database or Spring context initialization.
+
+### Pillar 2: Domain-Specific Exception Hierarchy & Global Advice
+1. **Strongly Typed Base Domain Exception (`exception/DomainException.java`):**
+   - Extends `RuntimeException` and encapsulates `HttpStatus` and specific machine-readable error codes.
+2. **Granular Business Exceptions:**
+   - Resource Not Found: `ProjectNotFoundException`, `TaskNotFoundException`, `UserNotFoundException`, `NotificationNotFoundException` (HTTP 404).
+   - Domain Validation: `InvalidTaskStatusException`, `InvalidRoleException`, `DuplicateProjectMemberException`, `UserAlreadyExistsException`, `SelfDeactivationException` (HTTP 400 / 409).
+   - Authorization & Security: `ProjectAccessDeniedException`, `TaskAccessDeniedException`, `InsufficientRoleException`, `InvalidCredentialsException` (HTTP 401 / 403).
+3. **Centralized Exception Interception (`exception/GlobalExceptionHandler.java`):**
+   - Uses Spring's `@RestControllerAdvice` and typed `@ExceptionHandler` methods.
+   - Eliminates generic `catch (Exception e)` blocks across business layers, delivering structured `ErrorResponse` JSON with timestamps, status codes, and user-friendly diagnostics.
+
+### Pillar 3: Resource Safety & Stream/Database Operations (`try-with-resources`)
+1. **Memory & Connection Leak Prevention (`DataExportService` & `DataExportServiceImpl`):**
+   - Uses Java 7+ `try-with-resources` (`AutoCloseable`) on all database cursors, character streams, and writer buffers.
+   - Example from `DataExportServiceImpl`:
+     ```java
+     try (Stream<Task> taskStream = taskRepository.streamByProjectId(projectId);
+          BufferedWriter bw = new BufferedWriter(writer);
+          PrintWriter pw = new PrintWriter(bw)) {
+         // Streams rows directly from the database cursor to HTTP response buffer
+         // eliminating OutOfMemoryError and ensuring database connections/result sets close reliably
+     }
+     ```
+2. **Database Cursor Streaming:**
+   - Spring Data JPA `@QueryHints` (`HINT_FETCH_SIZE = 50`) combined with `Stream<Task>` streams thousands of records without loading the entire dataset into heap memory.

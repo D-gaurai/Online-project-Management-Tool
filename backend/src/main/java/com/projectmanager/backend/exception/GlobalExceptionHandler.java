@@ -21,8 +21,16 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Centralized exception handling using domain-specific exceptions.
- * Replaces generic error-catching with strongly typed domain error responses.
+ * [Student Academic Note - Centralized Exception Handling]:
+ * Uses Spring's @RestControllerAdvice to intercept all exceptions thrown by any Controller.
+ *
+ * Why this is implemented:
+ * 1. Separation of Concerns: Controllers and Services don't need ugly try-catch blocks to return
+ *    error responses. They simply throw domain exceptions, and this advice catches them.
+ * 2. Specific Domain Handling: Each custom domain exception (NotFound, AccessDenied, Duplicate, Validation)
+ *    is handled specifically with its appropriate HTTP code (404, 403, 409, 400).
+ * 3. Consistent Error Structure: Converts all errors into our standard ApiError DTO with
+ *    status, errorCode, message, timestamp, and details list.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -30,12 +38,11 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     // =========================================================================
-    // Domain Exceptions (Strongly Typed Hierarchy)
+    // 1. Domain Exceptions (Entity Not Found -> 404)
     // =========================================================================
-
     @ExceptionHandler(DomainNotFoundException.class)
     public ResponseEntity<ApiError> handleDomainNotFound(DomainNotFoundException ex) {
-        log.warn("Domain entity lookup failed: [{}] {}", ex.getErrorCode(), ex.getMessage());
+        log.warn("Domain lookup failed: [{}] {}", ex.getErrorCode(), ex.getMessage());
         ApiError error = ApiError.builder()
                 .status(ex.getStatus().value())
                 .errorCode(ex.getErrorCode())
@@ -45,9 +52,12 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, ex.getStatus());
     }
 
+    // =========================================================================
+    // 2. Domain Access Violations (Forbidden -> 403)
+    // =========================================================================
     @ExceptionHandler(DomainAccessDeniedException.class)
     public ResponseEntity<ApiError> handleDomainAccessDenied(DomainAccessDeniedException ex) {
-        log.warn("Domain access violation: [{}] {}", ex.getErrorCode(), ex.getMessage());
+        log.warn("Access denied: [{}] {}", ex.getErrorCode(), ex.getMessage());
         ApiError error = ApiError.builder()
                 .status(ex.getStatus().value())
                 .errorCode(ex.getErrorCode())
@@ -57,9 +67,12 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, ex.getStatus());
     }
 
+    // =========================================================================
+    // 3. Domain Conflicts (Duplicate Resource -> 409)
+    // =========================================================================
     @ExceptionHandler(DuplicateResourceException.class)
     public ResponseEntity<ApiError> handleDuplicateResource(DuplicateResourceException ex) {
-        log.warn("Duplicate domain resource conflict: [{}] {}", ex.getErrorCode(), ex.getMessage());
+        log.warn("Conflict detected: [{}] {}", ex.getErrorCode(), ex.getMessage());
         ApiError error = ApiError.builder()
                 .status(ex.getStatus().value())
                 .errorCode(ex.getErrorCode())
@@ -69,6 +82,9 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, ex.getStatus());
     }
 
+    // =========================================================================
+    // 4. Domain Validation Errors (Bad Request -> 400)
+    // =========================================================================
     @ExceptionHandler(DomainValidationException.class)
     public ResponseEntity<ApiError> handleDomainValidation(DomainValidationException ex) {
         log.warn("Domain validation error: [{}] {}", ex.getErrorCode(), ex.getMessage());
@@ -81,9 +97,12 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, ex.getStatus());
     }
 
+    // =========================================================================
+    // 5. Catch-all for any other custom DomainException
+    // =========================================================================
     @ExceptionHandler(DomainException.class)
     public ResponseEntity<ApiError> handleGeneralDomainException(DomainException ex) {
-        log.warn("Domain exception caught: [{}] {}", ex.getErrorCode(), ex.getMessage());
+        log.warn("General domain exception: [{}] {}", ex.getErrorCode(), ex.getMessage());
         ApiError error = ApiError.builder()
                 .status(ex.getStatus().value())
                 .errorCode(ex.getErrorCode())
@@ -94,9 +113,8 @@ public class GlobalExceptionHandler {
     }
 
     // =========================================================================
-    // Security & Authentication Exceptions
+    // 6. Security Authentication Exceptions (Unauthorized -> 401, Deactivated -> 403)
     // =========================================================================
-
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ApiError> handleBadCredentials(BadCredentialsException ex) {
         ApiError error = ApiError.builder()
@@ -120,9 +138,8 @@ public class GlobalExceptionHandler {
     }
 
     // =========================================================================
-    // Spring Validation & Binding Exceptions
+    // 7. Jakarta Bean Validation Exceptions (@Valid on DTO fields)
     // =========================================================================
-
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex) {
         List<String> details = ex.getBindingResult().getFieldErrors().stream()
@@ -132,7 +149,7 @@ public class GlobalExceptionHandler {
         ApiError error = ApiError.builder()
                 .status(HttpStatus.BAD_REQUEST.value())
                 .errorCode("VALIDATION_FAILED")
-                .message("Validation failed for input data")
+                .message("Validation failed for one or more fields")
                 .timestamp(LocalDateTime.now())
                 .details(details)
                 .build();
@@ -164,16 +181,15 @@ public class GlobalExceptionHandler {
     }
 
     // =========================================================================
-    // Database Exceptions (Translating to domain-aware errors)
+    // 8. Database Specific Exceptions (Spring Data / JDBC)
     // =========================================================================
-
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
-        log.error("Database data integrity violation: {}", ex.getMessage());
+        log.error("Database constraint violation: {}", ex.getMessage());
         ApiError error = ApiError.builder()
                 .status(HttpStatus.CONFLICT.value())
                 .errorCode("DATABASE_INTEGRITY_VIOLATION")
-                .message("Data integrity violation: Foreign key or unique constraint was violated.")
+                .message("Database constraint violation: Foreign key or unique constraint failed.")
                 .timestamp(LocalDateTime.now())
                 .build();
         return new ResponseEntity<>(error, HttpStatus.CONFLICT);
@@ -192,16 +208,15 @@ public class GlobalExceptionHandler {
     }
 
     // =========================================================================
-    // Fallback for Unexpected System Errors (Logged with Context)
+    // 9. Fallback for Unexpected Errors (Safely logged with stack trace)
     // =========================================================================
-
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpectedException(Exception ex) {
-        log.error("Unhandled unexpected exception encountered: {}", ex.getMessage(), ex);
+        log.error("Unexpected unhandled exception: {}", ex.getMessage(), ex);
         ApiError error = ApiError.builder()
                 .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
                 .errorCode("INTERNAL_SERVER_ERROR")
-                .message("An unexpected error occurred. Please contact support.")
+                .message("An unexpected error occurred. Please contact the administrator.")
                 .timestamp(LocalDateTime.now())
                 .build();
         return new ResponseEntity<>(error, HttpStatus.INTERNAL_SERVER_ERROR);

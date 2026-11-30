@@ -18,8 +18,15 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
+ * [Student Academic Note - Service Implementation & Domain Logic]:
  * Concrete implementation of ProjectService interface.
- * Implements fine-grained domain-specific exceptions and transactional semantics.
+ *
+ * Key Design Highlights:
+ * 1. Interface-Based Abstraction: Implements ProjectService so callers depend strictly on the abstraction.
+ * 2. Domain-Specific Exceptions: Throws ProjectNotFoundException, ProjectAccessDeniedException,
+ *    and DuplicateProjectMemberException instead of generic Exception or generic BadRequest.
+ * 3. Spring Transaction Management: Uses @Transactional to ensure atomic database changes
+ *    (e.g., project deletion cleans up comments, tasks, and memberships together).
  */
 @Service
 public class ProjectServiceImpl implements ProjectService {
@@ -32,6 +39,7 @@ public class ProjectServiceImpl implements ProjectService {
     private final CurrentUserProvider currentUserProvider;
     private final NotificationService notificationService;
 
+    // Constructor injection: Recommended by Spring team for immutability and testability
     public ProjectServiceImpl(ProjectRepository projectRepository,
                               ProjectMemberRepository projectMemberRepository,
                               TaskRepository taskRepository,
@@ -53,6 +61,7 @@ public class ProjectServiceImpl implements ProjectService {
     public ProjectResponse createProject(ProjectRequest request) {
         User currentUser = currentUserProvider.getCurrentUser();
 
+        // [Student Note]: Role-based check - Members cannot create projects
         if (currentUser.getRole() == Role.MEMBER) {
             throw new ProjectAccessDeniedException("Members are not allowed to create projects");
         }
@@ -68,7 +77,7 @@ public class ProjectServiceImpl implements ProjectService {
 
         projectRepository.save(project);
 
-        // The creator is automatically added as a project member
+        // Creator automatically becomes a project member
         ProjectMember member = ProjectMember.builder()
                 .project(project)
                 .user(currentUser)
@@ -91,13 +100,16 @@ public class ProjectServiceImpl implements ProjectService {
     public List<ProjectResponse> getMyProjects() {
         User currentUser = currentUserProvider.getCurrentUser();
 
+        // Fetch projects where user is explicitly a member
         List<Project> memberOf = projectMemberRepository.findByUserId(currentUser.getId())
                 .stream()
                 .map(ProjectMember::getProject)
                 .collect(Collectors.toList());
 
+        // Fetch projects created by this user
         List<Project> created = projectRepository.findByCreatedById(currentUser.getId());
 
+        // Merge both lists removing duplicates while preserving insertion order
         Map<Long, Project> merged = new LinkedHashMap<>();
         for (Project p : created) {
             merged.put(p.getId(), p);
@@ -149,6 +161,7 @@ public class ProjectServiceImpl implements ProjectService {
         try {
             project.setStatus(ProjectStatus.valueOf(status.toUpperCase()));
         } catch (IllegalArgumentException | NullPointerException e) {
+            // [Student Note]: Use domain-specific validation exception instead of generic error
             throw new InvalidProjectStatusException(status);
         }
         projectRepository.save(project);
@@ -160,6 +173,11 @@ public class ProjectServiceImpl implements ProjectService {
         Project project = findProjectOrThrow(id);
         checkManagerOrAdmin();
 
+        // Foreign key cleanup before deleting project entity:
+        // 1. Delete comments on all project tasks
+        // 2. Delete tasks belonging to this project
+        // 3. Delete project memberships
+        // 4. Finally delete the project itself
         List<Task> tasks = taskRepository.findByProjectId(id);
         for (Task task : tasks) {
             commentRepository.deleteByTaskId(task.getId());
@@ -179,6 +197,7 @@ public class ProjectServiceImpl implements ProjectService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException(userId));
 
+        // [Student Note]: Prevent duplicate membership with custom domain exception
         if (projectMemberRepository.existsByProjectIdAndUserId(projectId, userId)) {
             throw new DuplicateProjectMemberException("User '" + user.getName() + "' is already a member of this project");
         }
@@ -189,6 +208,7 @@ public class ProjectServiceImpl implements ProjectService {
                 .build();
         projectMemberRepository.save(member);
 
+        // Send in-app notification to the newly added member
         notificationService.notifyUser(user, "You were added to project: " + project.getName());
     }
 
@@ -215,6 +235,7 @@ public class ProjectServiceImpl implements ProjectService {
                 .collect(Collectors.toList());
     }
 
+    // Helper: Validates that the current user has manager or admin rights
     private void checkManagerOrAdmin() {
         User currentUser = currentUserProvider.getCurrentUser();
         if (currentUser.getRole() == Role.MEMBER) {
@@ -222,11 +243,13 @@ public class ProjectServiceImpl implements ProjectService {
         }
     }
 
+    // Helper: Fetches project or throws domain-specific 404 exception
     private Project findProjectOrThrow(Long id) {
         return projectRepository.findById(id)
                 .orElseThrow(() -> new ProjectNotFoundException(id));
     }
 
+    // Helper: Maps Project entity to clean ProjectResponse DTO with computed task stats
     private ProjectResponse toResponse(Project project) {
         List<Task> tasks = taskRepository.findByProjectId(project.getId());
         long completed = tasks.stream().filter(t -> t.getStatus() == TaskStatus.COMPLETED).count();
